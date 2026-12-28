@@ -1,7 +1,3 @@
-Here is the complete, updated, and clean build log covering the entire project from Day 1 through Day 3. You can copy and paste this straight into your notes or `CHANGELOG.md`.
- 
----
-
 # Finance Project — Setup & Build Log (Final Updated Version)
 
 ## 1. Project Folder & Structure in VS Code
@@ -82,10 +78,15 @@ Here is the complete, updated, and clean build log covering the entire project f
 * `missing_vendor|bad_date|bad_amount`: `19`
 
 
+## 8. GitHub Remote Setup & Repo Hygiene
+
+- Initialized and linked the local `Finance Project` repository to GitHub (`origin/main`) via `git remote add origin` and `git push -u origin main`.
+- Authenticated with a GitHub Personal Access Token (classic) with `repo` scope (never committed to code or files).
+- Cleaned up repository structure: removed the legacy `readme/` subfolder and moved documentation to the root as `README.md` (and `CHANGELOG.md`) so GitHub renders the project overview on the front page.
+- Verified GitHub Push Protection (`GH013`) kept credentials out of commit history (`git reset --soft HEAD~1` + `git rm --cached`).
 
 
-
-## 8. Next Steps (Power BI & GitHub Wrap-Up)
+## 9. Next Steps (Power BI & GitHub Wrap-Up)
 
 * Load the 5 BI-ready CSVs (`dim_vendor`, `dim_date`, `fact_invoices`, `fact_budget_monthly`, `exceptions`) into Power BI Desktop.
 * Wire up the 1-to-many star-schema relationships (`exceptions` stays unlinked) and set `month_label` → Sort by `year_month_sort`.
