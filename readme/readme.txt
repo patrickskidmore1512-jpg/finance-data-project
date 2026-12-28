@@ -1,32 +1,94 @@
+Here is the complete, updated, and clean build log covering the entire project from Day 1 through Day 3. You can copy and paste this straight into your notes or `CHANGELOG.md`.
+ 
+---
 
-Finance Project - Day 1 Setup & Build Log
+# Finance Project — Setup & Build Log (Final Updated Version)
 
-1. Project folder & structure in VS Code
-   - Created the project folder in Documents: Finance Project
-   - Opened the folder in VS Code and opened the built-in PowerShell terminal (Ctrl + `).
-   - Created the project subfolders:
-     data\raw, data\processed, src, sql, bi, docs\screenshots, tests
+## 1. Project Folder & Structure in VS Code
 
-2. .gitignore setup
-   - Created .gitignore in the root folder to keep local environment, cache, database, temp Power BI, and OS files out of Git:
-     .venv/, __pycache__/, *.pyc, *.duckdb, *.duckdb.wal, *.pbit, ~$*.pbix, .DS_Store, Thumbs.db
+* Created the project folder in `Documents`: `Finance Project`
+* Opened the folder in VS Code and used the built-in PowerShell terminal (`Ctrl + ``).
+* Created the project subfolders:
+* `data\raw`, `data\processed`, `src`, `sql`, `bi`, `docs\screenshots`, `tests`
 
-3. Python check & virtual environment
-   - Checked Python was installed (python --version).
-   - Installed pandas and numpy.
-   - Created and activated the .venv virtual environment (using a process-scoped PowerShell execution policy bypass) and installed duckdb.
 
-4. Data generation (src\generate_sample_data.py)
-   - Built a seeded synthetic generator to create five CSVs under data\raw\:
-     - dim_cost_centre.csv (30 rows)
-     - dim_vendor.csv (200 rows)
-     - fact_budget.csv (2,880 rows)
-     - fact_po_lines.csv (35,000 rows)
-     - fact_invoices.csv (30,171 rows)
-   - Fixed Pandas Series .dt.strftime() errors on paid_date, invoice_date, and due_date, then re-ran the script.
 
-5. DuckDB ingestion & Git commit
-   - Built and ran src\ingest.py to load all five CSVs into raw_* tables inside data\processed\finance.duckdb.
-   - Verified the tables and row counts in DuckDB.
-   - Committed src\generate_sample_data.py and src\ingest.py to main (2aafffd).
+## 2. `.gitignore` Setup
 
+* Created `.gitignore` in the root folder to keep local environments, caches, databases, temporary Power BI files, raw/processed data, and OS files out of Git:
+* `.venv/`, `__pycache__/`, `*.pyc`, `*.duckdb`, `*.duckdb.wal`, `*.pbit`, `~$*.pbix`, `.DS_Store`, `Thumbs.db`, `data/raw/`, `data/processed/`
+
+
+
+## 3. Python Check & Virtual Environment
+
+* Checked Python was installed (`python --version`).
+* Created and activated the `.venv` virtual environment (using a process-scoped PowerShell execution policy bypass).
+* Installed `pandas`, `numpy`, and `duckdb`.
+
+## 4. Day 1 Prototype — Superseded
+
+* Built an initial seeded synthetic generator (`src\generate_sample_data.py`) creating five CSVs under `data\raw\` (`dim_cost_centre.csv`, `dim_vendor.csv`, `fact_budget.csv`, `fact_po_lines.csv`, `fact_invoices.csv`), fixed `.dt.strftime()` formatting errors, loaded them via `src\ingest.py` into `data\processed\finance.duckdb`, and committed to `main` (`2aafffd`).
+* *Status:* **Retired / Superseded** on Day 2 when the project pivoted to a tighter, interview-focused audit & bouncer pipeline.
+
+## 5. Audit Pipeline & Python Cleaning (`src\generate_audit_data.py` + `src\bounce_invoices.py`)
+
+* Built a 15,000-row synthetic audit dataset under `data\raw\`:
+* `invoices_raw.csv` (15,000 rows with intentional dirty data: mixed dates, currency symbols, missing vendors, duplicates, non-positive amounts)
+* `budget_caps.csv` (40 vendor monthly budget caps)
+
+
+* Built `src\bounce_invoices.py` to:
+* Ingest both raw CSVs strictly as strings (`dtype=str`) to prevent silent type corruption.
+* Strip currency symbols, commas, and whitespace (`£`, `$`, `€`) and coerce invalid numbers to `NaN` (`errors="coerce"`).
+* Parse mixed ISO (`YYYY-MM-DD`) and UK (`DD/MM/YYYY`) date formats via `fillna` fallback.
+* Generate SHA-256 `raw_row_hash` IDs for full auditability.
+* Route invalid rows to `data\processed\exceptions.csv` with explicit `reject_reason` flags instead of dropping them.
+* Enforce row conservation with `assert len(clean) + len(exceptions) == len(raw)`:
+* `raw = 15,000 | clean = 13,110 | exceptions = 1,890`
+
+
+
+
+
+## 6. DuckDB Star Schema & Mart Generation (`src\build_marts.py`)
+
+* Built `data\processed\finance.duckdb` from the clean staging files (`invoices_clean.csv`, `budget_caps_clean.csv`) and exported 4 modeled star-schema tables (plus standalone `exceptions.csv`) ready for Power BI:
+* `dim_vendor.csv` — 40 rows
+* `dim_date.csv` — 1,093 rows (continuous daily calendar spine via `generate_series` with `year_month_sort`)
+* `fact_invoices.csv` — 12,454 rows (deduplicated with `ROW_NUMBER()` and flagged for `>10%` MoM increases using `LAG()` + `NULLIF`)
+* `fact_budget_monthly.csv` — 1,440 rows (separated to `vendor × fiscal_month` grain to prevent double-counting budget caps)
+
+
+
+## 7. Exploratory Data Analysis (`src\stats_summary.py`)
+
+* Verified pipeline totals, distribution skew, top vendors, and exception drivers before loading into Power BI:
+* **Total clean invoices:** `12,454` | **Total spend:** `£1,629,033.12`
+* **Mean vs. Median invoice:** `£130.80` vs. `£71.19` (right-skewed by major cloud/SaaS vendors)
+* **Price jump flags (`>10%` MoM):** `3,023`
+* **Top 5 vendors by spend:**
+* `aws uk` — `£244,971.05`
+* `microsoft azure` — `£166,204.99`
+* `salesforce` — `£144,329.56`
+* `snowflake` — `£122,028.90`
+* `octopus energy` — `£74,655.50`
+
+
+* **Exceptions breakdown (`1,890` total):**
+* `bad_amount`: `1,561`
+* `missing_vendor|bad_date`: `215`
+* `non_positive_amount`: `95`
+* `missing_vendor|bad_date|bad_amount`: `19`
+
+
+
+
+
+## 8. Next Steps (Power BI & GitHub Wrap-Up)
+
+* Load the 5 BI-ready CSVs (`dim_vendor`, `dim_date`, `fact_invoices`, `fact_budget_monthly`, `exceptions`) into Power BI Desktop.
+* Wire up the 1-to-many star-schema relationships (`exceptions` stays unlinked) and set `month_label` → Sort by `year_month_sort`.
+* Create the `_Measures` table with the 6 DAX measures: `Actual Spend`, `Budget Cap`, `Variance £`, `Variance %`, `Price Jumps`, and `Quarantined Rows`.
+* Build the 2-page report (**Executive Spend & Variance** and **Audit & Exceptions**).
+* Save 2–3 dashboard screenshots into `docs\screenshots\`, embed them in `README.md`, and push to GitHub.
