@@ -100,3 +100,11 @@
 * Capture clean screenshots of **Page 1 (`Spend vs Budget`)** and **Page 2 (`Anomalies & Data Quality`)** into `docs\screenshots\`.
 * Embed the screenshots in `README.md` (and note the completed dashboard in `CHANGELOG.md`).
 * Commit and push the final updates to GitHub (`origin/main`).
+
+## Dashboard Preview
+
+### Page 1 — Spend vs Budget
+![Spend vs Budget Dashboard](docs/screenshots/spend_vs_budget.png)
+
+### Page 2 — Anomalies & Data Quality
+![Anomalies & Data Quality Dashboard](docs/screenshots/anomalies_data_quality.png)
