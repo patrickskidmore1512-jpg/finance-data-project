@@ -1,12 +1,19 @@
 ﻿# Changelog
 
-## [v0.1.0] - 2026-12-28
-### Added
-- Initialized repository structure (`data/raw`, `data/processed`, `src`, `sql`, `bi`, `tests`, `docs/screenshots`).
-- Added `.gitignore` and project changelog.
-# Changelog
-
 All notable changes to the **Finance Audit & Spend Variance Pipeline** are documented here.
+
+## [0.5.0] - 2026-12-29
+### Added
+- Built the 2-page Power BI Desktop dashboard (`bi/`) connected to the 5 BI-ready CSVs (`dim_vendor`, `dim_date`, `fact_invoices`, `fact_budget_monthly`, `exceptions`).
+- Created `_Measures` table with 6 DAX measures: `Actual Spend`, `Budget Cap`, `Variance £`, `Variance %`, `Price Jumps`, and `Quarantined Rows`.
+- **Page 1 (`Spend vs Budget`):** 4 KPI cards (`£1,629,033` Actual Spend, `£1,443,648` Budget Cap, `£185,385` Variance £, `12.8%` Variance %), `month_label` date slider, `category` checklist slicer, `Actual Spend and Budget Cap by Year` combo chart, and full vendor breakdown table.
+- **Page 2 (`Anomalies & Data Quality`):** 2 KPI cards (`3,023` Price Jumps, `1,890` Quarantined Rows), `Price Jumps by vendor` clustered bar chart, `exceptions` drill-down table (`vendor`, `invoice_date`, `amount`, `reject_reason`), and `reject_reason` checklist slicer.
+
+### Fixed
+- Resolved Power BI new Card visual rounding (`£2M` / `£1M` → exact GBP) by setting **Display units** to **None** under *Format visual → Callout → Apply settings to: Cards → [Measure] → Value*.
+- Standardised measure formatting: Currency (`£` English UK, `0` decimals) for spend/budget/variance £; Percentage (`1` decimal) for `Variance %`; Whole number with `,` separator for anomaly counts.
+- Fixed DAX type mismatch in `Price Jumps` measure by comparing `fact_invoices[price_jump_flag] = TRUE()` instead of `= 1`.
+- Adjusted Page 1 layout spacing and table column widths to eliminate clipping and reconcile card totals exactly with table totals.
 
 ## [0.4.0] - 2026-12-28
 ### Added
