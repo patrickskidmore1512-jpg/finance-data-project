@@ -7,14 +7,10 @@
 * Created the project subfolders:
 * `data\raw`, `data\processed`, `src`, `sql`, `bi`, `docs\screenshots`, `tests`
 
-
-
 ## 2. `.gitignore` Setup
 
 * Created `.gitignore` in the root folder to keep local environments, caches, databases, temporary Power BI files, raw/processed data, and OS files out of Git:
 * `.venv/`, `__pycache__/`, `*.pyc`, `*.duckdb`, `*.duckdb.wal`, `*.pbit`, `~$*.pbix`, `.DS_Store`, `Thumbs.db`, `data/raw/`, `data/processed/`
-
-
 
 ## 3. Python Check & Virtual Environment
 
@@ -32,8 +28,6 @@
 * Built a 15,000-row synthetic audit dataset under `data\raw\`:
 * `invoices_raw.csv` (15,000 rows with intentional dirty data: mixed dates, currency symbols, missing vendors, duplicates, non-positive amounts)
 * `budget_caps.csv` (40 vendor monthly budget caps)
-
-
 * Built `src\bounce_invoices.py` to:
 * Ingest both raw CSVs strictly as strings (`dtype=str`) to prevent silent type corruption.
 * Strip currency symbols, commas, and whitespace (`£`, `$`, `€`) and coerce invalid numbers to `NaN` (`errors="coerce"`).
@@ -43,10 +37,6 @@
 * Enforce row conservation with `assert len(clean) + len(exceptions) == len(raw)`:
 * `raw = 15,000 | clean = 13,110 | exceptions = 1,890`
 
-
-
-
-
 ## 6. DuckDB Star Schema & Mart Generation (`src\build_marts.py`)
 
 * Built `data\processed\finance.duckdb` from the clean staging files (`invoices_clean.csv`, `budget_caps_clean.csv`) and exported 4 modeled star-schema tables (plus standalone `exceptions.csv`) ready for Power BI:
@@ -54,8 +44,6 @@
 * `dim_date.csv` — 1,093 rows (continuous daily calendar spine via `generate_series` with `year_month_sort`)
 * `fact_invoices.csv` — 12,454 rows (deduplicated with `ROW_NUMBER()` and flagged for `>10%` MoM increases using `LAG()` + `NULLIF`)
 * `fact_budget_monthly.csv` — 1,440 rows (separated to `vendor × fiscal_month` grain to prevent double-counting budget caps)
-
-
 
 ## 7. Exploratory Data Analysis (`src\stats_summary.py`)
 
@@ -69,27 +57,46 @@
 * `salesforce` — `£144,329.56`
 * `snowflake` — `£122,028.90`
 * `octopus energy` — `£74,655.50`
-
-
 * **Exceptions breakdown (`1,890` total):**
 * `bad_amount`: `1,561`
 * `missing_vendor|bad_date`: `215`
 * `non_positive_amount`: `95`
 * `missing_vendor|bad_date|bad_amount`: `19`
 
-
 ## 8. GitHub Remote Setup & Repo Hygiene
 
-- Initialized and linked the local `Finance Project` repository to GitHub (`origin/main`) via `git remote add origin` and `git push -u origin main`.
-- Authenticated with a GitHub Personal Access Token (classic) with `repo` scope (never committed to code or files).
-- Cleaned up repository structure: removed the legacy `readme/` subfolder and moved documentation to the root as `README.md` (and `CHANGELOG.md`) so GitHub renders the project overview on the front page.
-- Verified GitHub Push Protection (`GH013`) kept credentials out of commit history (`git reset --soft HEAD~1` + `git rm --cached`).
+* Initialized and linked the local `Finance Project` repository to GitHub (`origin/main`) via `git remote add origin` and `git push -u origin main`.
+* Authenticated with a GitHub Personal Access Token (classic) with `repo` scope (never committed to code or files).
+* Cleaned up repository structure: removed the legacy `readme/` subfolder and moved documentation to the root as `README.md` (and `CHANGELOG.md`) so GitHub renders the project overview on the front page.
+* Verified GitHub Push Protection (`GH013`) kept credentials out of commit history (`git reset --soft HEAD~1` + `git rm --cached`).
 
+## 9. Power BI Dashboard Build & Validation
 
-## 9. Next Steps (Power BI & GitHub Wrap-Up)
+* Loaded the 5 BI-ready CSVs (`dim_vendor`, `dim_date`, `fact_invoices`, `fact_budget_monthly`, `exceptions`) into Power BI Desktop (`bi\`) and built the `_Measures` table with 6 DAX measures:
+* `Actual Spend` — `SUM(fact_invoices[amount])` | Currency (`£` English UK), `0` decimals, `,` separator
+* `Budget Cap` — `SUM(fact_budget_monthly[monthly_cap])` | Currency (`£` English UK), `0` decimals, `,` separator
+* `Variance £` — `[Actual Spend] - [Budget Cap]` | Currency (`£` English UK), `0` decimals, `,` separator
+* `Variance %` — `DIVIDE([Variance £], [Budget Cap], 0)` | Percentage (`%`), `1` decimal
+* `Price Jumps` — `CALCULATE(COUNTROWS(fact_invoices), fact_invoices[price_jump_flag] = TRUE())` | Whole number, `0` decimals, `,` separator *(resolved boolean/integer type mismatch by switching `= 1` to `= TRUE()`)*
+* `Quarantined Rows` — `COUNTROWS(exceptions)` | Whole number, `0` decimals, `,` separator
+* **Page 1 — `Spend vs Budget` (Complete):**
+* Configured the 4 KPI cards with **Display units: None** (*Format visual → Callout → Apply settings to: Cards → [Measure] → Value*) to eliminate default `£M`/`£K` rounding and match table totals to the exact pound:
+* **Actual Spend:** `£1,629,033`
+* **Budget Cap:** `£1,443,648`
+* **Variance £:** `£185,385`
+* **Variance %:** `12.8%`
+* Added `month_label` date slider and `category` checklist slicer (`Cloud & Infra`, `SaaS & Tools`, `Utilities & Telecom`).
+* Placed `Actual Spend and Budget Cap by Year` combo chart below the slicers for balanced spacing.
+* Built and widened the vendor breakdown table with zero column clipping, reconciled exactly against KPI cards and EDA totals.
+* **Page 2 — `Anomalies & Data Quality` (Complete):**
+* Added 2 KPI cards: **Price Jumps (`3,023`)** and **Quarantined Rows (`1,890`)**.
+* Built `Price Jumps by vendor` clustered bar chart sorted highest-to-lowest.
+* Added the `exceptions` drill-down table (`vendor`, `invoice_date`, `amount`, `reject_reason`).
+* Added a `reject_reason` checklist slicer (`bad_amount`, `missing_vendor|bad_date`, `missing_vendor|bad_date|bad_amount`, `non_positive_amount`) below the exceptions table.
 
-* Load the 5 BI-ready CSVs (`dim_vendor`, `dim_date`, `fact_invoices`, `fact_budget_monthly`, `exceptions`) into Power BI Desktop.
-* Wire up the 1-to-many star-schema relationships (`exceptions` stays unlinked) and set `month_label` → Sort by `year_month_sort`.
-* Create the `_Measures` table with the 6 DAX measures: `Actual Spend`, `Budget Cap`, `Variance £`, `Variance %`, `Price Jumps`, and `Quarantined Rows`.
-* Build the 2-page report (**Executive Spend & Variance** and **Audit & Exceptions**).
-* Save 2–3 dashboard screenshots into `docs\screenshots\`, embed them in `README.md`, and push to GitHub.
+## 10. Next Steps (GitHub Wrap-Up)
+
+* Save the `.pbix` file (`Ctrl + S`).
+* Capture clean screenshots of **Page 1 (`Spend vs Budget`)** and **Page 2 (`Anomalies & Data Quality`)** into `docs\screenshots\`.
+* Embed the screenshots in `README.md` (and note the completed dashboard in `CHANGELOG.md`).
+* Commit and push the final updates to GitHub (`origin/main`).
